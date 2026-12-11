@@ -70,6 +70,14 @@ export default function TerminalPane({session}: { session: string }) {
         const fit = new FitAddon();
         term.loadAddon(fit);
         term.loadAddon(new WebLinksAddon(openLink));
+        // iTerm-style copy: a left-button drag always makes an xterm selection (then Cmd+C), even when
+        // tmux has `mouse on`. The wheel and right button still go to tmux. xterm only exposes this
+        // for Option-drag, so patch its selection service; if the internals change, Option-drag remains.
+        const selection = (term as any)._core?._selectionService;
+        if (selection && typeof selection.shouldForceSelection === 'function') {
+            const orig = selection.shouldForceSelection.bind(selection);
+            selection.shouldForceSelection = (ev: MouseEvent) => ev.button === 0 || orig(ev);
+        }
         term.open(host);
         fit.fit();
 
