@@ -234,6 +234,48 @@ func transcriptPath(worktree, sessionID string) string {
 	return ""
 }
 
+// Recover brings back a task whose tmux session is gone (tmux server killed, machine restarted).
+// It resumes the same claude conversation when its transcript still exists, so the worker keeps its
+// context; otherwise it falls back to a hard Respawn from the handoff.
+func (s *Service) Recover(ctx context.Context, id string) (model.Task, error) {
+	task, err := s.Get(ctx, id)
+	if err != nil {
+		return model.Task{}, err
+	}
+	if task.SessionLive {
+		return model.Task{}, fmt.Errorf("recover %s: session %s is already running", id, task.TmuxSession)
+	}
+	row, err := s.db.Get(ctx, id)
+	if err != nil {
+		return model.Task{}, err
+	}
+	if transcriptPath(row.Worktree, row.ClaudeSessionID) == "" {
+		return s.Respawn(ctx, id, false)
+	}
+	s.respawning.Store(id, true)
+	defer s.respawning.Delete(id)
+	dir := filepath.Join(s.cfg.DataDir, "tasks", id)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return model.Task{}, err
+	}
+	path := filepath.Join(dir, "recover-"+time.Now().UTC().Format("20060102T150405.000000000Z")+".md")
+	msg := "coord restarted this session after its terminal went away. Continue where you left off; if unsure, re-read handoff.md."
+	if err := os.WriteFile(path, []byte(msg+"\n"), 0o644); err != nil {
+		return model.Task{}, err
+	}
+	if _, err := s.Launch(ctx, LaunchSpec{TaskID: id, Session: row.TmuxSession, Worktree: row.Worktree, PromptPath: path, Resume: row.ClaudeSessionID}); err != nil {
+		return model.Task{}, fmt.Errorf("recover %s: %w", id, err)
+	}
+	if err := s.db.Update(ctx, id, map[string]any{"state": ""}); err != nil {
+		return model.Task{}, err
+	}
+	if err := s.db.AddEvent(ctx, id, "recovered", row.ClaudeSessionID); err != nil {
+		return model.Task{}, err
+	}
+	s.respawning.Delete(id)
+	return s.Get(ctx, id)
+}
+
 // typeInto types text into the session's active pane and presses Enter. Pane targets need the trailing
 // colon for an exact session match ("=name:"); SendToSession's "=name" is rejected by tmux for send-keys.
 func (s *Service) typeInto(ctx context.Context, session, text string) error {

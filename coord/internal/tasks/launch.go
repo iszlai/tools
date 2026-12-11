@@ -17,6 +17,7 @@ type LaunchSpec struct {
 	Session    string // tmux session name, "coord-<id>"
 	Worktree   string // cwd
 	PromptPath string // file whose contents become claude's first message
+	Resume     string // optional: claude session id to resume (`claude --resume`) instead of a new one
 }
 
 // HookSettingsPath is the per-session Claude settings file (hooks) coord passes via --settings.
@@ -31,12 +32,17 @@ func (s *Service) Launch(ctx context.Context, sp LaunchSpec) (string, error) {
 	if len(s.cfg.ClaudeCmd) == 0 {
 		return "", errors.New("no claude command configured")
 	}
-	sessionID := newUUID()
 	words := make([]string, 0, len(s.cfg.ClaudeCmd)+4)
 	for _, w := range s.cfg.ClaudeCmd {
 		words = append(words, shq(w))
 	}
-	words = append(words, "--session-id", shq(sessionID))
+	sessionID := sp.Resume
+	if sessionID != "" {
+		words = append(words, "--resume", shq(sessionID))
+	} else {
+		sessionID = newUUID()
+		words = append(words, "--session-id", shq(sessionID))
+	}
 	if _, err := os.Stat(s.HookSettingsPath()); err == nil {
 		words = append(words, "--settings", shq(s.HookSettingsPath()))
 	}

@@ -25,6 +25,7 @@ type rworld struct {
 	argFile  string // fake claude's last arg
 	stdinLog string // everything typed into the fake claude
 	sawBusy  bool   // Get reported Respawning while Respawn ran
+	allArgs  string // fake claude's full argv, one per line
 	task     model.Task
 	after    model.Task
 	oldSess  string // pane pid before respawn
@@ -76,8 +77,9 @@ func (w *rworld) setup(title string) error {
 
 	w.argFile = filepath.Join(root, "claude-arg.txt")
 	w.stdinLog = filepath.Join(root, "claude-stdin.txt")
+	w.allArgs = filepath.Join(root, "claude-args.txt")
 	fake := filepath.Join(root, "fake claude.sh")
-	script := fmt.Sprintf("#!/bin/sh\nfor a; do last=$a; done\nprintf '%%s' \"$last\" > %q\nexec cat >> %q\n", w.argFile, w.stdinLog)
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$@\" > %q\nfor a; do last=$a; done\nprintf '%%s' \"$last\" > %q\nexec cat >> %q\n", w.allArgs, w.argFile, w.stdinLog)
 	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
 		return err
 	}
@@ -267,6 +269,40 @@ func TestRespawnFeatures(t *testing.T) {
 			})
 			sc.Step(`^I respawn the task gracefully with no Stop hook and a 1s timeout$`, func() error { return w.respawn(true, false, time.Second) })
 			sc.Step(`^the tmux session was replaced by a new live one$`, w.replaced)
+			sc.Step(`^the task's tmux session was killed$`, func() error {
+				_, err := w.tmux("kill-session", "-t", "="+w.task.TmuxSession)
+				return err
+			})
+			sc.Step(`^the previous transcript is gone$`, func() error {
+				home, _ := os.UserHomeDir()
+				matches, _ := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", w.task.ClaudeSessionID+".jsonl"))
+				for _, m := range matches {
+					if err := os.Remove(m); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			sc.Step(`^I recover the task$`, func() error {
+				w.after, w.respErr = w.svc.Recover(context.Background(), w.task.ID)
+				return w.respErr
+			})
+			sc.Step(`^the task's session is live again$`, func() error {
+				if !w.after.SessionLive {
+					return fmt.Errorf("session not live after recover")
+				}
+				return nil
+			})
+			sc.Step(`^the claude session id is unchanged$`, func() error {
+				if w.after.ClaudeSessionID != w.task.ClaudeSessionID {
+					return fmt.Errorf("session id %q, want %q", w.after.ClaudeSessionID, w.task.ClaudeSessionID)
+				}
+				return nil
+			})
+			sc.Step(`^claude was started with "--resume" and the old session id$`, func() error {
+				want := "--resume\n" + w.task.ClaudeSessionID + "\n"
+				return w.waitFor("claude args with "+want, 10*time.Second, func() bool { return w.fileHas(w.allArgs, want) })
+			})
 			sc.Step(`^the claude session id changed$`, w.sessionChanged)
 			sc.Step(`^the respawn file and the new claude's prompt contain:$`, w.promptContains)
 			sc.Step(`^a "([^"]*)" event exists with payload containing '(.*)'$`, w.event)
