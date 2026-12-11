@@ -82,3 +82,25 @@ Feature: PR tracking
     Given GitHub reports the PR as conflicting at head "bbb222"
     When coord checks the PR of "TH-1"
     Then coord asked "TH-1" to resolve conflicts 2 times
+
+  Scenario: Someone else's PR mentioned in the conversation drives the stage only
+    Given GitHub has no PR for the branch
+    And the conversation mentions PR #1779 "MERGED" by "someone" merged after the task started
+    When coord checks the PR of "TH-1"
+    Then the stage of "TH-1" is "merged"
+    And the inbox has 0 open items
+
+  Scenario: A PR merged before the task started is only a reference
+    Given GitHub has no PR for the branch
+    And the conversation mentions PR #1500 "MERGED" by "me" merged before the task started
+    When coord checks the PR of "TH-1"
+    Then the stage of "TH-1" is "working"
+
+  Scenario: My open PR from another branch is tracked like the task's own, ahead of a merged one
+    Given GitHub has no PR for the branch
+    And the conversation mentions PR #1780 "OPEN" by "me"
+    And the conversation mentions PR #1778 "MERGED" by "me" merged after the task started
+    When coord checks the PR of "TH-1"
+    Then the stage of "TH-1" is "pr-open"
+    And the inbox has 1 open "needs-post" item saying "Post PR #1780 for review"
+

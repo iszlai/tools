@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -20,6 +21,9 @@ type Payload struct {
 	SessionID      string `json:"session_id"`
 	TranscriptPath string `json:"transcript_path"`
 	Message        string `json:"message"`
+	// NotificationType is "permission_prompt", "idle_prompt", ... on Notification events.
+	NotificationType string `json:"notification_type"`
+	Prompt         string `json:"prompt"` // UserPromptSubmit
 	StopHookActive bool   `json:"stop_hook_active"`
 	// LastAssistantMessage is sent by Claude Code with Stop (verified 2026-12-11); the transcript is the fallback.
 	LastAssistantMessage string `json:"last_assistant_message"`
@@ -36,11 +40,18 @@ func Handle(ctx context.Context, st *store.Store, taskID string, p Payload) erro
 	switch p.Event {
 	case "UserPromptSubmit", "PreToolUse":
 		if err = set("working"); err == nil {
-			err = ib.ResolveKey(ctx, taskID, inbox.NeedsAnswer)
+			err = errors.Join(ib.ResolveKey(ctx, taskID, inbox.NeedsAnswer), ib.ResolveKey(ctx, taskID, KeyTurn))
+		}
+		if p.Event == "UserPromptSubmit" {
+			err = errors.Join(err, linkPRs(ctx, st, taskID, p.Prompt))
 		}
 	case "Notification":
+		if isIdle(p) {
+			// The idle reminder follows a Stop whose turn item is already in the inbox; adding it would duplicate that.
+			break
+		}
 		if err = set("waiting"); err == nil {
-			detail := p.Message
+			detail := clipLine(p.Message, 160)
 			if detail == "" {
 				detail = "Needs your attention"
 			}
@@ -48,16 +59,9 @@ func Handle(ctx context.Context, st *store.Store, taskID string, p Payload) erro
 		}
 	case "Stop":
 		if err = set("idle"); err == nil {
-			detail := "Finished its turn"
-			t := clipLine(p.LastAssistantMessage, 160)
-			if t == "" {
-				t = LastAssistantText(p.TranscriptPath, 160)
-			}
-			if t != "" {
-				detail += ": " + t
-			}
-			_, err = ib.Add(ctx, taskID, inbox.NeedsAnswer, detail, "")
+			err = endTurn(ctx, st, ib, taskID, p)
 		}
+		err = errors.Join(err, linkPRs(ctx, st, taskID, append(conversationTexts(p.TranscriptPath), p.LastAssistantMessage)...))
 	default:
 		return nil
 	}
@@ -65,6 +69,11 @@ func Handle(ctx context.Context, st *store.Store, taskID string, p Payload) erro
 		return err
 	}
 	return st.AddEvent(ctx, taskID, "hook:"+p.Event, p.Message)
+}
+
+// isIdle reports Claude Code's "waiting for your input" reminder, sent a while after a turn ends.
+func isIdle(p Payload) bool {
+	return p.NotificationType == "idle_prompt" || strings.Contains(strings.ToLower(p.Message), "waiting for your input")
 }
 
 // Run is the `coord hook` entry point: it never fails. Errors go to <dataDir>/hook.log.

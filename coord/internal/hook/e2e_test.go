@@ -40,6 +40,7 @@ type world struct {
 	settingsAt string
 	bin        string
 	exit       int
+	askErr     error
 }
 
 func (w *world) setup(task string) error {
@@ -65,6 +66,63 @@ func payload(event, msg, transcript string) []byte {
 
 func (w *world) hookEvent(event, msg string) error {
 	hook.Run(w.cfg.DBPath, w.dir, "TH-1", bytes.NewReader(payload(event, msg, w.transcript)))
+	return nil
+}
+
+func (w *world) hookRaw(fields map[string]any) error {
+	fields["session_id"] = "s1"
+	fields["transcript_path"] = w.transcript
+	b, _ := json.Marshal(fields)
+	hook.Run(w.cfg.DBPath, w.dir, "TH-1", bytes.NewReader(b))
+	return nil
+}
+
+func (w *world) stopWith(last string) error {
+	return w.hookRaw(map[string]any{"hook_event_name": "Stop", "last_assistant_message": last})
+}
+
+func (w *world) promptWith(prompt string) error {
+	return w.hookRaw(map[string]any{"hook_event_name": "UserPromptSubmit", "prompt": prompt})
+}
+
+func (w *world) asks(kind, text string) error {
+	w.askErr = hook.RecordAsk(context.Background(), w.st, "TH-1", kind, text)
+	if kind != "please" && w.askErr != nil {
+		return w.askErr
+	}
+	return nil
+}
+
+func (w *world) askFailed() error {
+	if w.askErr == nil {
+		return fmt.Errorf("ask was accepted")
+	}
+	return nil
+}
+
+func (w *world) repoOrigin(url string) error {
+	repo := filepath.Join(w.t.TempDir(), "repo")
+	for _, args := range [][]string{{"init", "-q", repo}, {"-C", repo, "remote", "add", "origin", url}} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			return fmt.Errorf("git %v: %v %s", args, err, out)
+		}
+	}
+	_, err := w.st.DB().Exec(`UPDATE tasks SET worktree=? WHERE id='TH-1'`, repo)
+	return err
+}
+
+func (w *world) linkedPRs(task, want string) error {
+	prs, err := w.st.TaskPRs(context.Background(), task)
+	if err != nil {
+		return err
+	}
+	var got []string
+	for _, p := range prs {
+		got = append(got, p.URL)
+	}
+	if strings.Join(got, ", ") != want {
+		return fmt.Errorf("linked PRs %q, want %q", strings.Join(got, ", "), want)
+	}
 	return nil
 }
 
@@ -268,6 +326,12 @@ func TestFeatures(t *testing.T) {
 			sc.Step(`^rewriting the unchanged settings does not touch the file$`, w.rewriteNoop)
 			sc.Step(`^(?:the hook receives|the hook received) a "([^"]*)" event with message "([^"]*)"$`, w.hookEvent)
 			sc.Step(`^task "([^"]*)" has state "([^"]*)"$`, w.taskState)
+			sc.Step(`^the hook receives a "Stop" event with last message "([^"]*)"$`, w.stopWith)
+			sc.Step(`^the hook receives a "UserPromptSubmit" event with prompt "([^"]*)"$`, w.promptWith)
+			sc.Step(`^the worker asks "([^"]*)" "([^"]*)"$`, w.asks)
+			sc.Step(`^the ask failed$`, w.askFailed)
+			sc.Step(`^the task's repo has origin "([^"]*)"$`, w.repoOrigin)
+			sc.Step(`^task "([^"]*)" has linked PRs "([^"]*)"$`, w.linkedPRs)
 			sc.Step(`^there is (1) open inbox items? for "([^"]*)" of kind "([^"]*)" with detail "([^"]*)"$`, func(n int, task, kind, detail string) error {
 				return w.openItems(n, task, kind, detail)
 			})

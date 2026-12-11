@@ -44,12 +44,9 @@ func (s *Service) Launch(ctx context.Context, sp LaunchSpec) (string, error) {
 	if agents, err := prompts.AgentsJSON(s.cfg.DataDir); err == nil && agents != "" && agents != "{}" {
 		words = append(words, "--agents", shq(agents))
 	}
-	script := strings.Join(words, " ") + ` "$(cat ` + shq(sp.PromptPath) + `)"; exec "${SHELL:-/bin/zsh}" -l`
-	env := []string{"-e", "COORD_TASK=" + sp.TaskID, "-e", "COORD_DATA=" + s.cfg.DataDir}
-	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "coord" {
-		// Put the coord binary on PATH so workers can run `coord fork|show|msg|set`.
-		env = append(env, "-e", "COORD_BIN="+exe, "-e", "PATH="+filepath.Dir(exe)+string(os.PathListSeparator)+os.Getenv("PATH"))
-	}
+	pre, binEnv := coordOnPath()
+	script := pre + strings.Join(words, " ") + ` "$(cat ` + shq(sp.PromptPath) + `)"; exec "${SHELL:-/bin/zsh}" -l`
+	env := append([]string{"-e", "COORD_TASK=" + sp.TaskID, "-e", "COORD_DATA=" + s.cfg.DataDir}, binEnv...)
 	args := append([]string{"new-session", "-d", "-s", sp.Session, "-x", "200", "-y", "50", "-c", sp.Worktree}, env...)
 	if _, err := s.tmux(ctx, append(args, "sh", "-c", script)...); err != nil {
 		return "", err
@@ -72,4 +69,14 @@ func (s *Service) SendToSession(ctx context.Context, session, text string) error
 	}
 	_, err := s.tmux(ctx, "send-keys", "-t", "="+session+":", "Enter")
 	return err
+}
+
+// coordOnPath puts the running coord binary on the session's PATH so workers can run `coord ask|fork|show|msg|set`.
+// It returns a script prefix that exports PATH (tmux -e PATH does not reach the pane's process) and COORD_BIN for tmux -e.
+func coordOnPath() (string, []string) {
+	exe, err := os.Executable()
+	if err != nil || filepath.Base(exe) != "coord" {
+		return "", nil
+	}
+	return `export PATH=` + shq(filepath.Dir(exe)) + `:"$PATH"; `, []string{"-e", "COORD_BIN=" + exe}
 }

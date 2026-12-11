@@ -63,7 +63,8 @@ d=%q
 [ -e "$d/broken" ] && { echo "gh: not logged in" >&2; exit 4; }
 case "$1 $2" in
 "pr list") cat "$d/list.json" ;;
-"pr view") cat "$d/view.json" ;;
+"pr view") case "$3" in */pull/*) cat "$d/view-${3##*/}.json" ;; *) cat "$d/view.json" ;; esac ;;
+"api user") echo me ;;
 "api graphql") cat "$d/threads.json" ;;
 *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
@@ -127,6 +128,34 @@ func (w *world) hasPR(n int, state, review, ci string, threads int) error {
 		nodes = append(nodes, `{"isResolved":false}`)
 	}
 	return w.put("threads.json", fmt.Sprintf(`{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[%s]}}}}}`, strings.Join(nodes, ",")))
+}
+
+func (w *world) mentions(n int, state, author, when string) error {
+	url := fmt.Sprintf("https://github.com/acme/other/pull/%d", n)
+	t, err := w.svc.Get(context.Background(), w.task.ID)
+	if err != nil {
+		return err
+	}
+	created, err := time.Parse(time.RFC3339, t.CreatedAt)
+	if err != nil {
+		return err
+	}
+	merged := ""
+	if state == "MERGED" {
+		at := created.Add(time.Hour)
+		if when == "before" {
+			at = created.Add(-24 * time.Hour)
+		}
+		merged = at.UTC().Format(time.RFC3339)
+	}
+	if err := w.put("threads.json", `{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}`); err != nil {
+		return err
+	}
+	if err := w.put(fmt.Sprintf("view-%d.json", n), fmt.Sprintf(`{"number":%d,"url":%q,"state":%q,"isDraft":false,"reviewDecision":"","statusCheckRollup":[],"mergeStateStatus":"CLEAN","headRefName":"other","mergedAt":%q,"author":{"login":%q}}`,
+		n, url, state, merged, author)); err != nil {
+		return err
+	}
+	return w.svc.Store().AddTaskPR(context.Background(), w.task.ID, url, n)
 }
 
 func (w *world) broken() error { return w.put("broken", "") }
@@ -291,6 +320,7 @@ func TestFeatures(t *testing.T) {
 				return ctx, nil
 			})
 			sc.Step(`^a task "([^"]*)" with a fake gh and a fake claude that just echoes its input$`, func(id string) error { return w.setup(id) })
+			sc.Step(`^the conversation mentions PR #(\d+) "([^"]*)" by "([^"]*)"(?: merged (before|after) the task started)?$`, func(n int, state, author, when string) error { return w.mentions(n, state, author, when) })
 			sc.Step(`^GitHub has no PR for the branch$`, func() error { return w.noPR() })
 			sc.Step(`^GitHub has PR #(\d+) "([^"]*)" with review "([^"]*)" and CI "([^"]*)" and (\d+) unresolved threads?$`, func(n int, st, rv, ci string, th int) error { return w.hasPR(n, st, rv, ci, th) })
 			sc.Step(`^gh is broken$`, func() error { return w.broken() })

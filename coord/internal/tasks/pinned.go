@@ -3,8 +3,6 @@ package tasks
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/iszlai/tools/coord/internal/prompts"
@@ -26,11 +24,9 @@ func (s *Service) LaunchPinned(ctx context.Context, session, cwd, promptPath str
 	if agents, err := prompts.AgentsJSON(s.cfg.DataDir); err == nil && agents != "" && agents != "{}" {
 		words = append(words, "--agents", shq(agents))
 	}
-	script := `unset COORD_TASK; ` + strings.Join(words, " ") + ` "$(cat ` + shq(promptPath) + `)"; exec "${SHELL:-/bin/zsh}" -l`
-	env := []string{"-e", "COORD_DATA=" + s.cfg.DataDir}
-	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "coord" {
-		env = append(env, "-e", "COORD_BIN="+exe, "-e", "PATH="+filepath.Dir(exe)+string(os.PathListSeparator)+os.Getenv("PATH"))
-	}
+	pre, binEnv := coordOnPath()
+	script := `unset COORD_TASK; ` + pre + strings.Join(words, " ") + ` "$(cat ` + shq(promptPath) + `)"; exec "${SHELL:-/bin/zsh}" -l`
+	env := append([]string{"-e", "COORD_DATA=" + s.cfg.DataDir}, binEnv...)
 	args := append([]string{"new-session", "-d", "-s", session, "-x", "200", "-y", "50", "-c", cwd}, env...)
 	if _, err := s.tmux(ctx, append(args, "sh", "-c", script)...); err != nil {
 		return "", err
