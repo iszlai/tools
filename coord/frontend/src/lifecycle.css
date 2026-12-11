@@ -1,0 +1,9 @@
+.lc-links { display: flex; flex-direction: column; gap: 4px; }
+.lc-link {
+    text-align: left; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--border-strong);
+    background: transparent; color: var(--accent-hover); font-size: 11px; cursor: pointer; word-break: break-all;
+}
+.lc-link:hover { background: var(--bg-hover); }
+.lc-small { padding: 2px 7px; font-size: 11px; }
+.lc-inline-err { color: var(--red); font-size: 11px; max-width: 280px; word-break: break-word; }
+.lc-row { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,0 +1,36 @@
+/* S7 fork dialog + sidebar task tree */
+.fork-relations {
+    border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+    border-radius: 6px;
+    margin: 0;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.fork-relations legend { font-size: 12px; opacity: 0.7; padding: 0 4px; }
+.fork-relation { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; padding: 3px 4px; border-radius: 4px; }
+.fork-relation.on { background: rgba(127, 127, 127, 0.12); }
+.fork-relation input { margin-top: 3px; }
+.fork-relation span { display: flex; flex-direction: column; }
+.fork-relation small { opacity: 0.65; font-size: 11px; }
+
+/* children indented under their parent with a subtle tree line */
+.task-list li.task-child { position: relative; padding-left: calc(var(--depth, 1) * 14px); }
+.task-list li.task-child::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--depth, 1) * 14px - 8px);
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid rgba(127, 127, 127, 0.35);
+}
+.task-list li.task-child::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--depth, 1) * 14px - 8px);
+    top: 50%;
+    width: 6px;
+    border-top: 1px solid rgba(127, 127, 127, 0.35);
+}
+.task-list li.task-child.last::before { bottom: 50%; }

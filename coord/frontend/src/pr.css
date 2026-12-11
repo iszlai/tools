@@ -1,0 +1,25 @@
+.pr-status { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 11px; }
+.pr-chip {
+    padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border-strong);
+    color: var(--text-dim); background: transparent; font-size: 11px; line-height: 1.5; white-space: nowrap;
+}
+button.pr-chip { cursor: pointer; }
+button.pr-chip:hover { background: var(--bg-hover); }
+.pr-open { color: var(--green); border-color: var(--green); }
+.pr-merged { color: var(--accent-hover); border-color: var(--accent); }
+.pr-closed { color: var(--red); border-color: var(--red); }
+.pr-draft { color: var(--text-faint); }
+.pr-ok { color: var(--green); }
+.pr-bad { color: var(--red); border-color: var(--red); }
+.pr-wait { color: var(--text-faint); }
+.pr-btn {
+    padding: 1px 8px; border-radius: 5px; border: 1px solid var(--accent); color: var(--accent-hover);
+    background: transparent; font-size: 11px; cursor: pointer;
+}
+.pr-btn:hover { background: var(--bg-hover); }
+.pr-btn:disabled { opacity: 0.6; cursor: default; }
+.pr-icon { color: var(--text-dim); background: transparent; border: 0; cursor: pointer; font-size: 13px; padding: 0 3px; }
+.pr-icon:hover { color: var(--accent-hover); }
+.pr-icon.spin { animation: pr-spin 0.8s linear infinite; }
+@keyframes pr-spin { to { transform: rotate(360deg); } }
+.pr-sent { color: var(--green); }
