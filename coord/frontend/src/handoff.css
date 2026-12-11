@@ -1,0 +1,23 @@
+.handoff-panel {
+    position: absolute; top: 38px; right: 0; bottom: 0; width: min(560px, 55%);
+    background: #15171b; border-left: 1px solid #2a2d33; box-shadow: -8px 0 24px rgba(0, 0, 0, .35);
+    display: flex; flex-direction: column; z-index: 20;
+}
+.handoff-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #2a2d33; }
+.handoff-title { font-weight: 600; }
+.handoff-age { color: #8a8f98; font-size: 12px; }
+.handoff-head .spacer { flex: 1; }
+.handoff-err { color: #f87171; padding: 8px 12px; }
+.handoff-empty { color: #8a8f98; padding: 16px 12px; }
+.handoff-body { overflow: auto; padding: 4px 18px 24px; line-height: 1.55; font-size: 13.5px; }
+.handoff-body h1 { font-size: 17px; margin: 14px 0 8px; }
+.handoff-body h2 { font-size: 14px; margin: 18px 0 6px; color: #c9cdd4; text-transform: uppercase; letter-spacing: .04em; }
+.handoff-body h3 { font-size: 13.5px; margin: 14px 0 4px; }
+.handoff-body code { background: #22252b; padding: 1px 4px; border-radius: 3px; font-size: 12.5px; }
+.handoff-body pre { background: #1d2025; padding: 10px; border-radius: 6px; overflow: auto; }
+.handoff-body pre code { background: none; padding: 0; }
+.handoff-body ul, .handoff-body ol { padding-left: 20px; }
+.handoff-body a { color: #7aa2f7; }
+
+/* the panel anchors to the task view, below the 38px header */
+.task-view { position: relative; }

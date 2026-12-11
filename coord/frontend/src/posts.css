@@ -1,0 +1,16 @@
+/* S6: Slack draft modal + Linear chip */
+.post-modal { width: min(620px, 92vw); }
+.post-modal .field textarea { min-height: 160px; }
+.post-channel { font-family: var(--mono); color: var(--accent-hover); }
+.post-task { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--text-faint); }
+
+.linear-chip {
+    flex-shrink: 0; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-family: var(--mono);
+    border: 1px solid var(--border-strong); background: transparent; color: var(--text-dim); white-space: nowrap;
+}
+button.linear-chip { cursor: pointer; }
+button.linear-chip:hover { background: var(--bg-hover); color: var(--accent-hover); }
+.linear-chip.linear-missing {
+    font-family: var(--sans); color: #f0b429; border-color: rgba(240, 180, 41, 0.45);
+    background: rgba(240, 180, 41, 0.08); cursor: help;
+}

@@ -1,0 +1,15 @@
+.done-pop { width: 320px; }
+.done-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; }
+.done-steps { margin: 0; padding-left: 18px; font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 3px; }
+.done-steps code { font-size: 10px; }
+.done-muted { color: var(--text-faint); }
+.done-chip {
+    padding: 2px 8px; border-radius: 5px; border: 1px solid var(--border-strong); color: var(--text-faint); font-size: 11px;
+}
+.done-toggle {
+    margin: 4px 10px 8px; padding: 3px 8px; border: none; background: transparent; color: var(--text-faint);
+    font-size: 11px; cursor: pointer; text-align: left;
+}
+.done-toggle:hover { color: var(--text); }
+.task-row.is-done .task-title { color: var(--text-faint); text-decoration: line-through; }
+.done-pop .action-err { white-space: pre-wrap; max-height: 160px; overflow: auto; }

@@ -1,0 +1,27 @@
+.task-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.action-wrap { position: relative; display: inline-flex; }
+.action-btn {
+    padding: 3px 10px; border-radius: 5px; border: 1px solid var(--border-strong); background: transparent;
+    color: var(--text-dim); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.action-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+.action-btn:disabled { opacity: 0.7; cursor: default; }
+.action-spin {
+    width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border-strong);
+    border-top-color: var(--accent-hover); animation: action-spin 0.8s linear infinite;
+}
+@keyframes action-spin { to { transform: rotate(360deg); } }
+.action-pop {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; width: 280px; padding: 10px;
+    background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); white-space: normal; display: flex; flex-direction: column; gap: 8px;
+}
+.action-pop-title { font-size: 12px; color: var(--text); }
+.action-choice {
+    display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 7px 9px; border-radius: 6px;
+    border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; font-size: 12px;
+}
+.action-choice span { color: var(--text-faint); font-size: 11px; }
+.action-choice:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--accent); }
+.action-choice:disabled { opacity: 0.6; cursor: default; }
+.action-err { color: var(--red); font-size: 11px; word-break: break-word; }

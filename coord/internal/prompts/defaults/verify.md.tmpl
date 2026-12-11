@@ -1,0 +1,7 @@
+{{.ID}} ({{.Title}}) is deployed to {{.Env}}. Verify the change before we call it done. Use subagents for the digging and keep only their conclusions here.
+
+1. Logs: errors, warnings, or unusual volume for the affected services since the deploy.
+2. Data: the records this change touches look right in {{.Env}}. Compare with before the deploy where it helps.
+3. Metrics: error rate, latency, throughput, consumer lag, and any monitors for the affected services.
+
+Report back in a short list: what you checked, what you found (with links, queries or log lines), and a verdict: OK, suspicious, or broken. Add the result to handoff.md. Don't change anything; if something is broken, say what you'd do and wait for me.
