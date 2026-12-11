@@ -23,8 +23,8 @@ type Payload struct {
 	Message        string `json:"message"`
 	// NotificationType is "permission_prompt", "idle_prompt", ... on Notification events.
 	NotificationType string `json:"notification_type"`
-	Prompt         string `json:"prompt"` // UserPromptSubmit
-	StopHookActive bool   `json:"stop_hook_active"`
+	Prompt           string `json:"prompt"` // UserPromptSubmit
+	StopHookActive   bool   `json:"stop_hook_active"`
 	// LastAssistantMessage is sent by Claude Code with Stop (verified 2026-12-11); the transcript is the fallback.
 	LastAssistantMessage string `json:"last_assistant_message"`
 }

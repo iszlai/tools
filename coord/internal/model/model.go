@@ -23,7 +23,7 @@ type Task struct {
 	StateAt         string `json:"stateAt"`
 	ClaudeSessionID string `json:"claudeSessionId"`
 	Respawning      bool   `json:"respawning"` // a Respawn call is in progress (in memory, not stored)
-	ParentID        string `json:"parentId"` // forked from (S7)
+	ParentID        string `json:"parentId"`   // forked from (S7)
 
 	// PR tracking (S5).
 	PRNumber    int    `json:"prNumber"`

@@ -38,6 +38,7 @@ Built with Wails (Go + React/TypeScript, xterm.js).
 
 ```sh
 wails build            # → build/bin/OrbitDeck.app (binary and worker CLI: coord)
+make help              # dev, build, install (to ~/Applications), test, check, ...
 go test ./...          # godog end-to-end scenarios (private tmux socket, fake claude)
 ```
 
