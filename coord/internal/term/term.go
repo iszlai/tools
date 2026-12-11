@@ -65,7 +65,8 @@ func (m *Manager) Open(session string, cols, rows int) (string, error) {
 	if session == "" {
 		return "", fmt.Errorf("no tmux session")
 	}
-	cmd := exec.Command(m.cfg.TmuxBin, m.cfg.TmuxArgs("attach-session", "-t", session)...)
+	// -u: the client is UTF-8 whatever the locale says, otherwise tmux shows Claude Code's symbols as "_".
+	cmd := exec.Command(m.cfg.TmuxBin, append([]string{"-u"}, m.cfg.TmuxArgs("attach-session", "-t", session)...)...)
 	cmd.Env = attachEnv()
 	f, err := pty.StartWithSize(cmd, winsize(cols, rows))
 	if err != nil {
