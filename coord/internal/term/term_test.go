@@ -181,3 +181,24 @@ func TestOpenSendsUTF8WithoutLocale(t *testing.T) {
 	}
 	waitFor(t, "UTF-8 symbol in output", func() bool { return rec.contains("x⏺y") })
 }
+
+// tmux copy mode hands the selection to the terminal as OSC 52; the UI writes it to the clipboard.
+func TestTmuxCopySendsOSC52(t *testing.T) {
+	cfg, session := privateTmux(t)
+	rec := &recorder{exited: map[string]bool{}}
+	m := NewManager(cfg, rec.emit)
+	defer m.CloseAll()
+	if _, err := m.Open(session, 80, 24); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	waitFor(t, "client attached", func() bool {
+		out, _ := exec.Command(cfg.TmuxBin, cfg.TmuxArgs("list-clients", "-t", session)...).Output()
+		return len(out) > 0
+	})
+	if out, err := exec.Command(cfg.TmuxBin, cfg.TmuxArgs("set-buffer", "-w", "copied-text")...).CombinedOutput(); err != nil {
+		t.Fatalf("set-buffer: %v %s", err, out)
+	}
+	// tmux leaves the selection field empty: ESC ] 52 ; ; <base64> BEL
+	want := "\x1b]52;;" + base64.StdEncoding.EncodeToString([]byte("copied-text"))
+	waitFor(t, "OSC 52 with the copied text", func() bool { return rec.contains(want) })
+}

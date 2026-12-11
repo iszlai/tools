@@ -55,6 +55,8 @@ export default function TerminalPane({session}: { session: string }) {
             cursorBlink: true,
             scrollback: 5000,
             macOptionIsMeta: true,
+            // Option-drag selects in xterm itself even when tmux has the mouse (then Cmd+C).
+            macOptionClickForcesSelection: true,
             theme: THEME,
         });
         const fit = new FitAddon();
@@ -88,6 +90,20 @@ export default function TerminalPane({session}: { session: string }) {
                 default:
                     return false; // other Cmd shortcuts belong to the app, not the pty
             }
+        });
+
+        // tmux copy mode (mouse drag with `mouse on`) sends the copied text as OSC 52
+        // ("52;<sel>;<base64>"); put it on the system clipboard. "?" is a read request: ignored.
+        const oscSub = term.parser.registerOscHandler(52, data => {
+            const b64 = data.slice(data.indexOf(';') + 1);
+            if (b64 && b64 !== '?') {
+                try {
+                    const bin = atob(b64);
+                    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+                    ClipboardSetText(new TextDecoder().decode(bytes));
+                } catch { /* not base64: ignore */ }
+            }
+            return true;
         });
 
         const send = (b64: string) => { if (termId) TermWrite(termId, b64).catch(() => {}); };
@@ -133,6 +149,7 @@ export default function TerminalPane({session}: { session: string }) {
             cancelAnimationFrame(raf);
             ro.disconnect();
             dataSub.dispose();
+            oscSub.dispose();
             binSub.dispose();
             resizeSub.dispose();
             if (termId) {
