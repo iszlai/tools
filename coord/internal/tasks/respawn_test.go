@@ -24,6 +24,7 @@ type rworld struct {
 	svc      *tasks.Service
 	argFile  string // fake claude's last arg
 	stdinLog string // everything typed into the fake claude
+	sawBusy  bool   // Get reported Respawning while Respawn ran
 	task     model.Task
 	after    model.Task
 	oldSess  string // pane pid before respawn
@@ -163,6 +164,18 @@ func (w *rworld) respawn(graceful bool, simulateHook bool, timeout time.Duration
 			}
 		}()
 	}
+	go func() { // watches the task the way the sidebar does
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+			if t, err := w.svc.Get(context.Background(), w.task.ID); err == nil && t.Respawning {
+				w.sawBusy = true
+			}
+		}
+	}()
 	w.after, w.respErr = w.svc.Respawn(context.Background(), w.task.ID, graceful)
 	return w.respErr
 }
@@ -246,6 +259,12 @@ func TestRespawnFeatures(t *testing.T) {
 			sc.Step(`^a previous transcript exists for the task$`, w.previousTranscript)
 			sc.Step(`^I respawn the task hard$`, func() error { return w.respawn(false, false, time.Minute) })
 			sc.Step(`^I respawn the task gracefully while the Stop hook fires$`, func() error { return w.respawn(true, true, 20*time.Second) })
+			sc.Step(`^the task showed as respawning while it ran and not after$`, func() error {
+				if !w.sawBusy || w.after.Respawning {
+					return fmt.Errorf("respawning during=%v after=%v, want true then false", w.sawBusy, w.after.Respawning)
+				}
+				return nil
+			})
 			sc.Step(`^I respawn the task gracefully with no Stop hook and a 1s timeout$`, func() error { return w.respawn(true, false, time.Second) })
 			sc.Step(`^the tmux session was replaced by a new live one$`, w.replaced)
 			sc.Step(`^the claude session id changed$`, w.sessionChanged)

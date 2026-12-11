@@ -141,6 +141,7 @@ export namespace model {
 	    state: string;
 	    stateAt: string;
 	    claudeSessionId: string;
+	    respawning: boolean;
 	    parentId: string;
 	    prNumber: number;
 	    prState: string;
@@ -173,6 +174,7 @@ export namespace model {
 	        this.state = source["state"];
 	        this.stateAt = source["stateAt"];
 	        this.claudeSessionId = source["claudeSessionId"];
+	        this.respawning = source["respawning"];
 	        this.parentId = source["parentId"];
 	        this.prNumber = source["prNumber"];
 	        this.prState = source["prState"];
