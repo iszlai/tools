@@ -11,11 +11,14 @@ Built with Wails (Go + React/TypeScript, xterm.js).
 - **Tasks**: "New task" → th issue + `git worktree` + tmux session `coord-<TH-n>` with claude and a
   boot prompt (worker contract + related notes). Clicking a task attaches its terminal.
 - **Waiting on me**: hooks (scoped to coord sessions via `claude --settings`) turn questions, PR
-  reviews, posts to make, approvals and deploys into inbox items, with macOS notifications.
+  reviews, posts to make, approvals and deploys into inbox items, with macOS notifications. Workers
+  end a turn with `coord ask <answer|review|deploy|verify|fyi> "<one sentence>"`; otherwise the turn
+  shows as an "update" with the reply's first sentence.
 - **Handoff + respawn**: every worker keeps `handoff.md` current; Respawn restarts claude with a fresh
   context from the handoff plus git/PR/board state.
 - **PR tracking**: polls `gh` for checks, reviews and unresolved threads; nudges an idle worker to
-  address comments or resolve merge conflicts.
+  address comments or resolve merge conflicts. PRs mentioned in the conversation (URL or "PR #N")
+  are tracked too, so a fix merged from another branch still leads to the deploy step.
 - **Slack drafts**: review and deploy posts are drafted from editable templates with a Copy button.
   coord never sends anything to Slack.
 - **Fork + task messages**: `coord fork`, `coord show <id>`, `coord msg <id> "…"` (delivered when the

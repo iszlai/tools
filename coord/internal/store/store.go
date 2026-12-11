@@ -63,6 +63,10 @@ var migrations = []string{
 		body TEXT NOT NULL, created_at TEXT NOT NULL, posted_at TEXT NOT NULL DEFAULT '');`,
 	// v3: GitHub merge state (CLEAN|DIRTY|BEHIND|BLOCKED|...) for conflict handling.
 	`ALTER TABLE tasks ADD COLUMN merge_state TEXT NOT NULL DEFAULT '';`,
+	// v4: PRs mentioned in a task's conversation (any branch, any repo); prwatch tracks them too.
+	`CREATE TABLE task_prs(
+		task_id TEXT NOT NULL, url TEXT NOT NULL, number INTEGER NOT NULL, seen_at TEXT NOT NULL,
+		PRIMARY KEY(task_id, url));`,
 }
 
 // Open opens (and migrates) the database at path.
@@ -202,6 +206,38 @@ func (s *Store) AddEvent(ctx context.Context, taskID, kind, payload string) erro
 	_, err := s.db.ExecContext(ctx, `INSERT INTO events(task_id,ts,kind,payload) VALUES(?,?,?,?)`,
 		taskID, time.Now().UTC().Format(time.RFC3339), kind, payload)
 	return err
+}
+
+// TaskPR is a PR mentioned in a task's conversation.
+type TaskPR struct {
+	URL    string
+	Number int
+}
+
+// AddTaskPR records a PR mentioned by a task; a repeat mention bumps it to the front.
+func (s *Store) AddTaskPR(ctx context.Context, taskID, url string, number int) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO task_prs(task_id,url,number,seen_at) VALUES(?,?,?,?)
+		ON CONFLICT(task_id,url) DO UPDATE SET seen_at=excluded.seen_at`,
+		taskID, url, number, time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z"))
+	return err
+}
+
+// TaskPRs lists the PRs mentioned by a task, most recently mentioned first.
+func (s *Store) TaskPRs(ctx context.Context, taskID string) ([]TaskPR, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT url, number FROM task_prs WHERE task_id=? ORDER BY seen_at DESC`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TaskPR
+	for rows.Next() {
+		var p TaskPR
+		if err := rows.Scan(&p.URL, &p.Number); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // DB exposes the handle for feature packages that own their own tables (inbox, messages, posts).

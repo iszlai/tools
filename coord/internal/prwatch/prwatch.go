@@ -48,6 +48,9 @@ type Watcher struct {
 	cfg   config.Config
 	log   *slog.Logger
 	sem   chan struct{}
+
+	meOnce sync.Once
+	me     string // gh user login
 }
 
 // New builds a Watcher.
@@ -141,7 +144,16 @@ type prView struct {
 	Mergeable         string            `json:"mergeable"`
 	HeadRefOid        string            `json:"headRefOid"`
 	BaseRefName       string            `json:"baseRefName"`
+	MergedAt          string            `json:"mergedAt"`
+	Author            struct {
+		Login string `json:"login"`
+	} `json:"author"`
 }
+
+const viewFields = "number,url,state,isDraft,reviewDecision,statusCheckRollup,mergeStateStatus,mergeable,headRefName,headRefOid,baseRefName,reviews,mergedAt,author"
+
+// maxLinked caps how many PRs mentioned in a task's conversation are looked at per check.
+const maxLinked = 5
 
 func (w *Watcher) gh(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
@@ -158,38 +170,22 @@ func (w *Watcher) gh(ctx context.Context, dir string, args ...string) ([]byte, e
 
 // Check refreshes one task's PR data, stage and inbox items. gh problems are returned, never fatal.
 func (w *Watcher) Check(ctx context.Context, t model.Task) error {
-	if t.Branch == "" {
-		return nil
-	}
 	dir := t.Worktree
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		dir = t.RepoPath
 	}
-	out, err := w.gh(ctx, dir, "pr", "list", "--head", t.Branch, "--state", "all", "--json", "number,url,state", "--limit", "1")
+	v, found, err := w.branchPR(ctx, dir, t.Branch)
 	if err != nil {
 		return err
 	}
-	var list []prListItem
-	if err := json.Unmarshal(out, &list); err != nil {
-		return fmt.Errorf("parse pr list: %w", err)
-	}
-	if len(list) == 0 {
-		return nil // no PR yet: stage stays as is (working)
-	}
-	out, err = w.gh(ctx, dir, "pr", "view", fmt.Sprint(list[0].Number), "--json",
-		"number,url,state,isDraft,reviewDecision,statusCheckRollup,mergeStateStatus,mergeable,headRefName,headRefOid,baseRefName,reviews")
-	if err != nil {
-		return err
-	}
-	var v prView
-	if err := json.Unmarshal(out, &v); err != nil {
-		return fmt.Errorf("parse pr view: %w", err)
-	}
-	if v.URL == "" {
-		v.URL = list[0].URL
-	}
-	if v.Number == 0 {
-		v.Number = list[0].Number
+	// Without a PR from its own branch, track a PR mentioned in the conversation. Someone else's PR
+	// only drives the stage (so a merge still leads to deploy): no posts, review items or conflict nudges.
+	foreign := false
+	if !found {
+		if v, found, err = w.linkedPR(ctx, dir, t); err != nil || !found {
+			return err
+		}
+		foreign = !w.mine(ctx, dir, v.Author.Login)
 	}
 
 	row, err := w.tasks.Store().Get(ctx, t.ID)
@@ -197,15 +193,111 @@ func (w *Watcher) Check(ctx context.Context, t model.Task) error {
 		return err
 	}
 	unresolved := row.Unresolved
-	if n, err := w.unresolved(ctx, dir, v.URL, v.Number); err != nil {
-		w.log.Warn("review threads unavailable", "task", t.ID, "err", err)
-	} else {
-		unresolved = n
+	if !foreign {
+		if n, err := w.unresolved(ctx, dir, v.URL, v.Number); err != nil {
+			w.log.Warn("review threads unavailable", "task", t.ID, "err", err)
+		} else {
+			unresolved = n
+		}
 	}
-	if err := w.apply(ctx, row, v, unresolved); err != nil {
+	if err := w.apply(ctx, row, v, unresolved, foreign); err != nil {
 		return err
 	}
+	if foreign {
+		return nil
+	}
 	return w.conflict(ctx, row, v)
+}
+
+// branchPR returns the PR whose head is the task's branch.
+func (w *Watcher) branchPR(ctx context.Context, dir, branch string) (prView, bool, error) {
+	if branch == "" {
+		return prView{}, false, nil
+	}
+	out, err := w.gh(ctx, dir, "pr", "list", "--head", branch, "--state", "all", "--json", "number,url,state", "--limit", "1")
+	if err != nil {
+		return prView{}, false, err
+	}
+	var list []prListItem
+	if err := json.Unmarshal(out, &list); err != nil {
+		return prView{}, false, fmt.Errorf("parse pr list: %w", err)
+	}
+	if len(list) == 0 {
+		return prView{}, false, nil // no PR yet: stage stays as is (working)
+	}
+	v, err := w.view(ctx, dir, fmt.Sprint(list[0].Number))
+	if err != nil {
+		return prView{}, false, err
+	}
+	if v.URL == "" {
+		v.URL = list[0].URL
+	}
+	if v.Number == 0 {
+		v.Number = list[0].Number
+	}
+	return v, true, nil
+}
+
+// linkedPR picks among the PRs mentioned in the task's conversation: the most recently mentioned
+// open one, else the most recently mentioned one merged after the task was created.
+func (w *Watcher) linkedPR(ctx context.Context, dir string, t model.Task) (prView, bool, error) {
+	prs, err := w.tasks.Store().TaskPRs(ctx, t.ID)
+	if err != nil || len(prs) == 0 {
+		return prView{}, false, err
+	}
+	if len(prs) > maxLinked {
+		prs = prs[:maxLinked]
+	}
+	created, _ := time.Parse(time.RFC3339, t.CreatedAt)
+	var merged *prView
+	for _, p := range prs {
+		v, err := w.view(ctx, dir, p.URL)
+		if err != nil {
+			w.log.Warn("linked pr unavailable", "task", t.ID, "pr", p.URL, "err", err)
+			continue
+		}
+		if v.URL == "" {
+			v.URL = p.URL
+		}
+		if v.Number == 0 {
+			v.Number = p.Number
+		}
+		switch strings.ToUpper(v.State) {
+		case "OPEN":
+			return v, true, nil
+		case "MERGED":
+			at, err := time.Parse(time.RFC3339, v.MergedAt)
+			if merged == nil && (err != nil || created.IsZero() || !at.Before(created)) {
+				merged = &v
+			}
+		}
+	}
+	if merged != nil {
+		return *merged, true, nil
+	}
+	return prView{}, false, nil
+}
+
+func (w *Watcher) view(ctx context.Context, dir, ref string) (prView, error) {
+	out, err := w.gh(ctx, dir, "pr", "view", ref, "--json", viewFields)
+	if err != nil {
+		return prView{}, err
+	}
+	var v prView
+	if err := json.Unmarshal(out, &v); err != nil {
+		return prView{}, fmt.Errorf("parse pr view: %w", err)
+	}
+	return v, nil
+}
+
+// mine reports whether login is the gh user (looked up once).
+func (w *Watcher) mine(ctx context.Context, dir, login string) bool {
+	w.meOnce.Do(func() {
+		if out, err := w.gh(ctx, dir, "api", "user", "--jq", ".login"); err == nil {
+			w.me = strings.TrimSpace(string(out))
+		}
+	})
+	return login != "" && strings.EqualFold(login, w.me)
 }
 
 // conflicted reports whether GitHub says the PR cannot merge because of conflicts.
@@ -334,7 +426,7 @@ func (w *Watcher) hasEvent(ctx context.Context, taskID, kind, payload string) (b
 	return n > 0, err
 }
 
-func (w *Watcher) apply(ctx context.Context, row store.Row, v prView, unresolved int) error {
+func (w *Watcher) apply(ctx context.Context, row store.Row, v prView, unresolved int, foreign bool) error {
 	st := w.tasks.Store()
 	ci := summarizeCI(v.StatusCheckRollup)
 	// PRState keeps GitHub's OPEN|MERGED|CLOSED; an open draft is stored as DRAFT so the UI can show it.
@@ -383,7 +475,10 @@ func (w *Watcher) apply(ctx context.Context, row store.Row, v prView, unresolved
 		_ = st.AddEvent(ctx, row.ID, "pr-update", fmt.Sprintf("#%d %s ci=%s review=%s unresolved=%d", v.Number, prState, ci, review, unresolved))
 	}
 
-	// Inbox.
+	// Inbox. Someone else's PR raises nothing here.
+	if foreign {
+		return nil
+	}
 	var errs []error
 	note := func(err error) {
 		if err != nil {

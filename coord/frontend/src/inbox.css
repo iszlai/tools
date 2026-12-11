@@ -67,6 +67,7 @@
 .inbox-kind.needs-approval { background: rgba(63, 202, 122, 0.15); color: var(--green); }
 .inbox-kind.needs-deploy { background: rgba(242, 102, 122, 0.15); color: var(--red); }
 .inbox-kind.needs-verify { background: rgba(190, 120, 240, 0.16); color: #c98cf5; }
+.inbox-kind.update { background: var(--bg-active); color: var(--text-dim); }
 
 .inbox-detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

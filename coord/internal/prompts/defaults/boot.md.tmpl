@@ -23,6 +23,7 @@ You are the worker for coord task **{{.ID}}**. Work only on this task.
 6. Never post to Slack. Draft messages for the user to post instead (coord shows them with a Copy button).
 7. Other tasks: `coord show <id>` prints another task's handoff, stage and PR; read your parent's and dependencies' handoffs before starting. To tell another task something it must act on: `coord msg <id> "<text>"` (delivered when that session is idle). Messages from other tasks arrive prefixed with `coord msg from <id>:`.
 8. Before work that needs cloud or MCP credentials, run `coord auth-check`. If it fails, stop and ask the user to reauth from coord's banner. Never run `gcloud auth` yourself.
+9. Before you end a turn, tell coord what you need from the user in one sentence: `coord ask <answer|review|deploy|verify|fyi> "<sentence>"`, e.g. `coord ask deploy "The fix is merged but not live yet; start a release."` It appears in the user's Waiting on me list with the matching button. Mention PRs this task depends on by URL or as "PR #N" so coord tracks them.
 {{if .VaultContext}}
 ## Related vault notes
 

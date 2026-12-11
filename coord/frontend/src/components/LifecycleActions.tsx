@@ -1,6 +1,6 @@
 // Inbox row actions (S8): Merge / Deploy / Verify, each runs on the user's click.
 import {useState} from 'react';
-import {MergeTask, StartDeploy, VerifyTask} from '../../wailsjs/go/main/App';
+import {MergeTask, ResolveInbox, StartDeploy, VerifyTask} from '../../wailsjs/go/main/App';
 import {model} from '../../wailsjs/go/models';
 import '../actions.css';
 import '../lifecycle.css';
@@ -22,6 +22,7 @@ export default function LifecycleActions({item, onDone}: { item: model.InboxItem
         setErr('');
         try {
             await action.run(item.taskId);
+            await ResolveInbox(item.id).catch(() => {}); // the action is the answer to this item
             onDone();
         } catch (e) {
             setErr(String(e));
