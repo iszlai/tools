@@ -1,8 +1,14 @@
 import {useEffect, useRef, useState} from 'react';
 import {Terminal} from '@xterm/xterm';
 import {FitAddon} from '@xterm/addon-fit';
+import {WebLinksAddon} from '@xterm/addon-web-links';
 import {OpenTerminal, TermClose, TermResize, TermWrite} from '../../wailsjs/go/main/App';
-import {ClipboardGetText, ClipboardSetText, EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
+import {BrowserOpenURL, ClipboardGetText, ClipboardSetText, EventsOff, EventsOn} from '../../wailsjs/runtime/runtime';
+
+// Cmd+click opens a link in the default browser (a plain click belongs to tmux / selection).
+function openLink(ev: MouseEvent, uri: string) {
+    if (ev.metaKey && /^https?:\/\//i.test(uri)) BrowserOpenURL(uri);
+}
 
 const FONT = '"JetBrains Mono", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 
@@ -58,9 +64,12 @@ export default function TerminalPane({session}: { session: string }) {
             // Option-drag selects in xterm itself even when tmux has the mouse (then Cmd+C).
             macOptionClickForcesSelection: true,
             theme: THEME,
+            // OSC 8 hyperlinks (text whose target differs from what is shown).
+            linkHandler: {activate: openLink},
         });
         const fit = new FitAddon();
         term.loadAddon(fit);
+        term.loadAddon(new WebLinksAddon(openLink));
         term.open(host);
         fit.fit();
 
