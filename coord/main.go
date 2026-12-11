@@ -24,6 +24,7 @@ var assets embed.FS
 
 func main() {
 	extendPath()
+	ensureUTF8Locale()
 	if cli.Is(os.Args) {
 		os.Exit(cli.Main(os.Args))
 	}
@@ -82,4 +83,15 @@ func extendPath() {
 		}
 	}
 	os.Setenv("PATH", strings.Join(parts, string(os.PathListSeparator)))
+}
+
+// ensureUTF8Locale sets LANG when no locale is set (apps started from Finder or the Dock get none).
+// Without it the tmux server and claude run in the C locale and tmux draws symbols as "_".
+func ensureUTF8Locale() {
+	for _, k := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		if os.Getenv(k) != "" {
+			return
+		}
+	}
+	_ = os.Setenv("LANG", "en_US.UTF-8")
 }

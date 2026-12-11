@@ -161,3 +161,23 @@ func TestEnsureSession(t *testing.T) {
 	}
 	waitFor(t, "shell output", func() bool { return rec.contains("shell-ok") })
 }
+
+// Apps started from Finder have no locale; tmux must still send Claude Code's symbols, not "_".
+func TestOpenSendsUTF8WithoutLocale(t *testing.T) {
+	for _, k := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		t.Setenv(k, "")
+	}
+	cfg, session := privateTmux(t)
+	rec := &recorder{exited: map[string]bool{}}
+	m := NewManager(cfg, rec.emit)
+	defer m.CloseAll()
+	id, err := m.Open(session, 80, 24)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	// U+23FA, typed as octal escapes so the input itself is ASCII.
+	if err := m.Write(id, base64.StdEncoding.EncodeToString([]byte(`printf 'x\342\217\272y\n'`+"\r"))); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	waitFor(t, "UTF-8 symbol in output", func() bool { return rec.contains("x⏺y") })
+}
