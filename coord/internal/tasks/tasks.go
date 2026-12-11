@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iszlai/tools/coord/internal/config"
@@ -30,6 +31,8 @@ type Service struct {
 	cfg config.Config
 	th  th.Client
 	db  *store.Store
+	// respawning holds the ids of tasks with a Respawn call in progress.
+	respawning sync.Map
 }
 
 // New prepares the data dir (board, .gitignore, coord.db) and returns a Service.
@@ -222,6 +225,12 @@ func (s *Service) Create(ctx context.Context, in model.NewTaskInput) (t model.Ta
 	return toTask(issue, row, true), nil
 }
 
+// withBusy marks a task whose Respawn is still running.
+func (s *Service) withBusy(t model.Task) model.Task {
+	_, t.Respawning = s.respawning.Load(t.ID)
+	return t
+}
+
 func toTask(is th.Issue, r store.Row, live bool) model.Task {
 	return model.Task{
 		ID: r.ID, Title: is.Title, Status: is.Status, Stage: r.Stage, RepoPath: r.RepoPath,
@@ -264,7 +273,7 @@ func (s *Service) List(ctx context.Context) ([]model.Task, error) {
 	var out []model.Task
 	for _, is := range issues {
 		if r, ok := byID[is.ID]; ok {
-			out = append(out, toTask(is, r, live[r.TmuxSession]))
+			out = append(out, s.withBusy(toTask(is, r, live[r.TmuxSession])))
 		}
 	}
 	slices.SortFunc(out, func(a, b model.Task) int {
@@ -300,7 +309,7 @@ func (s *Service) Get(ctx context.Context, id string) (model.Task, error) {
 	}
 	for _, is := range issues {
 		if is.ID == id {
-			return toTask(is, r, s.liveSessions(ctx)[r.TmuxSession]), nil
+			return s.withBusy(toTask(is, r, s.liveSessions(ctx)[r.TmuxSession])), nil
 		}
 	}
 	return model.Task{}, fmt.Errorf("task %s: not on the board", id)

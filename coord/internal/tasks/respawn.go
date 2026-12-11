@@ -34,6 +34,8 @@ func (s *Service) HandoffPath(id string) string {
 // If graceful and the session is live, the old agent is first asked to update handoff.md and the call
 // waits for its Stop hook (idle with a newer state_at), up to RespawnGraceTimeout.
 func (s *Service) Respawn(ctx context.Context, id string, graceful bool) (model.Task, error) {
+	s.respawning.Store(id, true)
+	defer s.respawning.Delete(id)
 	task, err := s.Get(ctx, id)
 	if err != nil {
 		return model.Task{}, err
@@ -70,6 +72,7 @@ func (s *Service) Respawn(ctx context.Context, id string, graceful bool) (model.
 	if err := s.db.AddEvent(ctx, id, "respawned", string(payload)); err != nil {
 		return model.Task{}, err
 	}
+	s.respawning.Delete(id)
 	return s.Get(ctx, id)
 }
 

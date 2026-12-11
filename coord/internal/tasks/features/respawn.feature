@@ -26,6 +26,7 @@ Feature: Handoff and respawn
     Then the old session was asked to update the handoff
     And a "respawned" event exists with payload containing '"timed_out":false'
     And the tmux session was replaced by a new live one
+    And the task showed as respawning while it ran and not after
 
   Scenario: Graceful respawn times out without a Stop hook and still respawns
     When I respawn the task gracefully with no Stop hook and a 1s timeout

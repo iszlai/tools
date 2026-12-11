@@ -20,9 +20,10 @@ interface Props {
 }
 
 function dotState(t: model.Task): {cls: string; title: string} {
+    if (t.respawning) return {cls: 'spin', title: 'respawning'};
     if (!t.sessionLive) return {cls: 'state-none', title: 'no live session'};
     switch (t.state) {
-        case 'working': return {cls: 'state-working', title: 'working'};
+        case 'working': return {cls: 'spin', title: 'claude is working'};
         case 'waiting': return {cls: 'state-waiting', title: 'waiting on you'};
         case 'idle': return {cls: 'state-idle', title: 'idle'};
         default: return {cls: 'live', title: 'session live'};
