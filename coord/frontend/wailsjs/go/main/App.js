@@ -110,6 +110,10 @@ export function RecheckAuth() {
   return window['go']['main']['App']['RecheckAuth']();
 }
 
+export function RecoverTask(arg1) {
+  return window['go']['main']['App']['RecoverTask'](arg1);
+}
+
 export function RefreshPR(arg1) {
   return window['go']['main']['App']['RefreshPR'](arg1);
 }

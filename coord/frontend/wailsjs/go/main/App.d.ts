@@ -61,6 +61,8 @@ export function RecentRepos():Promise<Array<string>>;
 
 export function RecheckAuth():Promise<auth.Status>;
 
+export function RecoverTask(arg1:string):Promise<model.Task>;
+
 export function RefreshPR(arg1:string):Promise<model.Task>;
 
 export function ResetPrompt(arg1:string):Promise<void>;

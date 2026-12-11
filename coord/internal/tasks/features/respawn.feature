@@ -34,3 +34,19 @@ Feature: Handoff and respawn
     And a "respawn-timeout" event exists with payload containing 'did not update handoff'
     And a "respawned" event exists with payload containing '"timed_out":true'
     And the tmux session was replaced by a new live one
+
+  Scenario: Recover after the tmux session died resumes the same conversation
+    Given the task's tmux session was killed
+    When I recover the task
+    Then the task's session is live again
+    And the claude session id is unchanged
+    And claude was started with "--resume" and the old session id
+    And a "recovered" event exists with payload containing ''
+
+  Scenario: Recover without the old transcript starts fresh from the handoff
+    Given the task's tmux session was killed
+    And the previous transcript is gone
+    When I recover the task
+    Then the task's session is live again
+    And the claude session id changed
+    And a "respawned" event exists with payload containing '"graceful":false'

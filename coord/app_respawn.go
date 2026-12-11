@@ -7,3 +7,9 @@ import "github.com/iszlai/tools/coord/internal/model"
 func (a *App) RespawnTask(id string, graceful bool) (model.Task, error) {
 	return a.tasks.Respawn(a.ctx, id, graceful)
 }
+
+// RecoverTask restarts a task whose tmux session is gone, resuming the same claude conversation
+// when possible (otherwise a fresh session from the handoff).
+func (a *App) RecoverTask(id string) (model.Task, error) {
+	return a.tasks.Recover(a.ctx, id)
+}
