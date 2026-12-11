@@ -73,7 +73,7 @@ export default function Sidebar({tasks, waitingCount, inboxCounts, selectedId, v
     return (
         <aside className="sidebar">
             <div className="sidebar-top">
-                <div className="brand">coord</div>
+                <div className="brand">OrbitDeck</div>
                 <button className="btn btn-primary btn-new" onClick={onNew}>+ New task</button>
             </div>
             <nav className="nav">

@@ -1,6 +1,6 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "coord",
+  "name": "OrbitDeck",
   "outputfilename": "coord",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
@@ -9,5 +9,8 @@
   "author": {
     "name": "Iszlai Lehel",
     "email": "iszlai.lehel@gmail.com"
+  },
+  "info": {
+    "productName": "OrbitDeck"
   }
 }
