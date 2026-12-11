@@ -45,7 +45,7 @@ func main() {
 	appMenu.Append(menu.EditMenu())
 
 	err = wails.Run(&options.App{
-		Title:            "coord",
+		Title:            "OrbitDeck",
 		Width:            1400,
 		Height:           900,
 		MinWidth:         800,

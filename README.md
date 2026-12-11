@@ -253,7 +253,7 @@ and a recipe for migrating an existing `tasks/todo.md` onto a board.
 
 Go, one vendored dependency — `make build` and `make test` need no network.
 
-## `coord/` — a desk for many Claude Code sessions
+## `coord/` — OrbitDeck, a desk for many Claude Code sessions
 
 A macOS desktop app (Wails: Go + React) that runs one Claude Code worker per
 task, each in its own git worktree and tmux session, tracked on a taskhound
@@ -263,7 +263,7 @@ keeps a handoff file per task so any session can be respawned from its current
 state. Slack posts are drafted for you to copy, never sent.
 
 ```bash
-cd coord && wails build && open build/bin/coord.app
+cd coord && wails build && open build/bin/OrbitDeck.app
 ```
 
 See `coord/README.md` for features and the `coord.env` settings.

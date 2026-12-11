@@ -1,6 +1,6 @@
-# coord
+# OrbitDeck (coord)
 
-A macOS desktop app for running many Claude Code work threads at once. Each task gets its own git
+OrbitDeck is a macOS desktop app for running many Claude Code work threads at once. Each task gets its own git
 worktree and tmux session running `claude`, tracked on a taskhound board (`th`). coord shows what's
 in progress, what is waiting on you, and lets you jump into any task's terminal.
 
@@ -37,7 +37,7 @@ Built with Wails (Go + React/TypeScript, xterm.js).
 ## Build
 
 ```sh
-wails build            # → build/bin/coord.app
+wails build            # → build/bin/OrbitDeck.app (binary and worker CLI: coord)
 go test ./...          # godog end-to-end scenarios (private tmux socket, fake claude)
 ```
 
