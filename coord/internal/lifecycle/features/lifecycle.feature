@@ -54,3 +54,23 @@ Feature: Merge, deploy and verify
     When I verify "TH-1"
     Then the claude window shows "is deployed to live"
     And the stage of "TH-1" is "verifying"
+
+  Scenario: Items the task has moved past are resolved on the next tick
+    Given the inbox has a "needs-review" item with key "turn"
+    And the inbox has a "needs-post" item with key "post-review"
+    And the inbox has a "needs-deploy" item with key "deploy"
+    And the inbox has a "needs-verify" item with key "verify"
+    And the stage of "TH-1" is set to "deployed"
+    When the lifecycle ticks
+    Then the inbox has 0 open "needs-review" items
+    And the inbox has 0 open "needs-post" items
+    And the inbox has 0 open "needs-deploy" items
+    And the inbox has 1 open "needs-verify" item
+
+  Scenario: A done task's items are all resolved and no new ones are raised
+    Given the inbox has a "needs-deploy" item with key "turn"
+    And the inbox has a "message" item with key "msg"
+    And the stage of "TH-1" is set to "done"
+    When the lifecycle ticks
+    Then the inbox has 0 open "needs-deploy" items
+    And the inbox has 0 open "message" items

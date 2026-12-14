@@ -4,6 +4,7 @@ package inbox
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/iszlai/tools/coord/internal/model"
@@ -58,6 +59,19 @@ func (b *Inbox) Resolve(ctx context.Context, id int64) error {
 // ResolveKey closes the open item for task+dedupeKey (default: kind), if any.
 func (b *Inbox) ResolveKey(ctx context.Context, taskID, dedupeKey string) error {
 	_, err := b.db.ExecContext(ctx, `UPDATE inbox SET resolved_at=? WHERE task_id=? AND dedupe_key=? AND resolved_at=''`, now(), taskID, dedupeKey)
+	return err
+}
+
+// ResolveKinds closes the task's open items of the given kinds (all kinds when none are given).
+func (b *Inbox) ResolveKinds(ctx context.Context, taskID string, kinds ...string) error {
+	q, args := `UPDATE inbox SET resolved_at=? WHERE task_id=? AND resolved_at=''`, []any{now(), taskID}
+	if len(kinds) > 0 {
+		q += ` AND kind IN (?` + strings.Repeat(",?", len(kinds)-1) + `)`
+		for _, k := range kinds {
+			args = append(args, k)
+		}
+	}
+	_, err := b.db.ExecContext(ctx, q, args...)
 	return err
 }
 

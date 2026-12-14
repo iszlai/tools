@@ -20,6 +20,7 @@ import (
 	"github.com/iszlai/tools/coord/internal/config"
 	"github.com/iszlai/tools/coord/internal/inbox"
 	"github.com/iszlai/tools/coord/internal/model"
+	"github.com/iszlai/tools/coord/internal/posts"
 	"github.com/iszlai/tools/coord/internal/prompts"
 	"github.com/iszlai/tools/coord/internal/store"
 )
@@ -365,13 +366,51 @@ func (s *Service) Tick(ctx context.Context) {
 		return
 	}
 	for _, t := range ts {
-		if t.Status == "done" {
+		if err := s.reconcile(ctx, t); err != nil {
+			s.log.Warn("lifecycle reconcile", "task", t.ID, "err", err)
+		}
+		if t.Status == "done" || t.Stage == "done" {
 			continue
 		}
 		if err := s.tickTask(ctx, t); err != nil {
 			s.log.Warn("lifecycle tick", "task", t.ID, "err", err)
 		}
 	}
+}
+
+// taskStages is the forward order of task stages; reconcile uses it to tell what a task is past.
+var taskStages = []string{"working", "pr-open", "in-review", "approved", "merged", "deploy-pr", "deployed", "verifying", "done"}
+
+func stageAtLeast(stage, min string) bool {
+	si, mi := -1, -1
+	for i, s := range taskStages {
+		if s == stage {
+			si = i
+		}
+		if s == min {
+			mi = i
+		}
+	}
+	return si >= 0 && si >= mi
+}
+
+// reconcile resolves inbox items the task has moved past, including end-of-turn asks
+// ("turn" items): everything once it is done, review/approval/merge/review-post items once
+// merged, deploy items once deployed. Changes made outside coord (th, GitHub) are picked up
+// on the next tick.
+func (s *Service) reconcile(ctx context.Context, t model.Task) error {
+	if t.Status == "done" || t.Stage == "done" {
+		return s.inbox.ResolveKinds(ctx, t.ID)
+	}
+	var errs []error
+	if stageAtLeast(t.Stage, "merged") {
+		errs = append(errs, s.inbox.ResolveKinds(ctx, t.ID, inbox.NeedsReview, inbox.NeedsApproval),
+			s.inbox.ResolveKey(ctx, t.ID, posts.KeyReview))
+	}
+	if stageAtLeast(t.Stage, "deployed") {
+		errs = append(errs, s.inbox.ResolveKinds(ctx, t.ID, inbox.NeedsDeploy))
+	}
+	return errors.Join(errs...)
 }
 
 func (s *Service) tickTask(ctx context.Context, t model.Task) error {
